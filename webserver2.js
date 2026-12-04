@@ -1074,8 +1074,10 @@ module.exports = {
                 return;
               }
               req.on('data', function (data) {
-                console.log(requrl + " on data");
-                body += data;
+                //console.log(requrl + " on data");
+                if (data && data.length > 0) {
+                  body += data;
+                }
               });
               req.on('end', function () {
                 console.log(requrl + " on end");
