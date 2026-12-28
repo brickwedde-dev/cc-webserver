@@ -85,7 +85,7 @@ class BoundaryDetectorStream extends stream.Transform {
     this.boundary.set(crlf);
     this.boundary.set(boundary, crlf.length);
 
-    this.debugdump = fssync.openSync("/tmp/boundarydebugdump.bin", "w");
+    //this.debugdump = fssync.openSync("/tmp/boundarydebugdump.bin", "w");
   }
 
   data = Buffer.from([13, 10]);
@@ -140,7 +140,7 @@ class BoundaryDetectorStream extends stream.Transform {
           } else {
             let data1 = this.data.subarray(0, indexOf);
             //console.log("!!!!!!!!!!!! End found at " + (indexOf + this.totalcount));
-            fssync.writeSync(this.debugdump, data1);
+            //fssync.writeSync(this.debugdump, data1);
             this.push(data1);
             this.push(new HttpHeader("end"));
             this.data = this.data.subarray(indexOf + this.boundary.length);
@@ -152,7 +152,7 @@ class BoundaryDetectorStream extends stream.Transform {
             if (this.data.length > this.boundary.length) {
               let data1 = this.data.subarray(0, this.data.length - this.boundary.length);
               this.totalcount += data1.length;
-              fssync.writeSync(this.debugdump, data1);
+              //fssync.writeSync(this.debugdump, data1);
               this.data = this.data.subarray(this.data.length - this.boundary.length);
               this.push(data1);
             }
@@ -189,11 +189,11 @@ class BoundaryDetectorStream extends stream.Transform {
 
       if (this.data.length > 0) {
         this.push(this.data);
-        fssync.writeSync(this.debugdump, this.data);
+        //fssync.writeSync(this.debugdump, this.data);
         this.data = Buffer.from([13, 10]);
       }
     } 
-    fssync.closeSync(this.debugdump);
+    //fssync.closeSync(this.debugdump);
     callback();
   }
 }
@@ -210,7 +210,7 @@ class HttpHeader {
 class MimeParserStream extends stream.Transform {
   constructor() {
     super({ objectMode: true });
-    this.debugdump = fssync.openSync("/tmp/mimedebugdump.bin", "w");
+    //this.debugdump = fssync.openSync("/tmp/mimedebugdump.bin", "w");
   }
 
   dataStarted = false;
@@ -253,7 +253,7 @@ class MimeParserStream extends stream.Transform {
           this.totalwritten += this.data.length;
           //console.log("!!!!!!!!!!!! Data chunk found, total:" + this.totalwritten);
           this.push(this.data);
-          fssync.writeSync(this.debugdump, this.data);
+          //fssync.writeSync(this.debugdump, this.data);
 
           this.data = Buffer.alloc(0);
           break;
@@ -267,11 +267,11 @@ class MimeParserStream extends stream.Transform {
     //console.log("!!!!!!!!!!!! MimeParserStream::flush");
     if (this.data.length > 0) {
       this.push(this.data);
-      fssync.writeSync(this.debugdump, this.data);
+      //fssync.writeSync(this.debugdump, this.data);
       this.data = Buffer.alloc(0);
     }
 
-    fssync.closeSync(this.debugdump);
+    //fssync.closeSync(this.debugdump);
 
     callback();
   }

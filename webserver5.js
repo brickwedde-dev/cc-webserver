@@ -105,7 +105,7 @@ class BoundaryDetectorStream extends stream.Transform {
     this.boundary.set(crlf);
     this.boundary.set(boundary, crlf.length);
 
-    this.debugdump = fssync.openSync("/tmp/boundarydebugdump.bin", "w");
+    //this.debugdump = fssync.openSync("/tmp/boundarydebugdump.bin", "w");
   }
 
   data = Buffer.from([13, 10]);
@@ -124,6 +124,7 @@ class BoundaryDetectorStream extends stream.Transform {
         this.insideBoundary = 1;
         this.data = this.data.subarray(2);
         //console.log("!!!!!!!!!!!! -- after boundary removed @" + this.totalcount);
+        //fssync.writeSync(this.debugdump, this.data);
       }
     }
     if (this.directlyAfterBoundary && this.data.length >= 2) {
@@ -140,6 +141,7 @@ class BoundaryDetectorStream extends stream.Transform {
             this.insideBoundary = 1;
             this.data = this.data.subarray(2);
             //console.log("!!!!!!!!!!!! -- after boundary removed @" + this.totalcount);
+            //fssync.writeSync(this.debugdump, this.data);
           }
         }
         if (this.directlyAfterBoundary && this.data.length >= 2) {
@@ -160,7 +162,7 @@ class BoundaryDetectorStream extends stream.Transform {
           } else {
             let data1 = this.data.subarray(0, indexOf);
             //console.log("!!!!!!!!!!!! End found at " + (indexOf + this.totalcount));
-            fssync.writeSync(this.debugdump, data1);
+            //fssync.writeSync(this.debugdump, data1);
             this.push(data1);
             this.push(new HttpHeader("end"));
             this.data = this.data.subarray(indexOf + this.boundary.length);
@@ -172,7 +174,7 @@ class BoundaryDetectorStream extends stream.Transform {
             if (this.data.length > this.boundary.length) {
               let data1 = this.data.subarray(0, this.data.length - this.boundary.length);
               this.totalcount += data1.length;
-              fssync.writeSync(this.debugdump, data1);
+              //fssync.writeSync(this.debugdump, data1);
               this.data = this.data.subarray(this.data.length - this.boundary.length);
               this.push(data1);
             }
@@ -209,11 +211,11 @@ class BoundaryDetectorStream extends stream.Transform {
 
       if (this.data.length > 0) {
         this.push(this.data);
-        fssync.writeSync(this.debugdump, this.data);
+        //fssync.writeSync(this.debugdump, this.data);
         this.data = Buffer.from([13, 10]);
       }
     } 
-    fssync.closeSync(this.debugdump);
+    //fssync.closeSync(this.debugdump);
     callback();
   }
 }
@@ -230,7 +232,7 @@ class HttpHeader {
 class MimeParserStream extends stream.Transform {
   constructor() {
     super({ objectMode: true });
-    this.debugdump = fssync.openSync("/tmp/mimedebugdump.bin", "w");
+    //this.debugdump = fssync.openSync("/tmp/mimedebugdump.bin", "w");
   }
 
   dataStarted = false;
@@ -268,12 +270,14 @@ class MimeParserStream extends stream.Transform {
               this.hasHeader = true;
               this.push(new HttpHeader(sLine));
             }
+          } else {
+            break; // the line isn't complete yet, wait for the next chunk
           }
         } else {
           this.totalwritten += this.data.length;
           //console.log("!!!!!!!!!!!! Data chunk found, total:" + this.totalwritten);
           this.push(this.data);
-          fssync.writeSync(this.debugdump, this.data);
+          //fssync.writeSync(this.debugdump, this.data);
 
           this.data = Buffer.alloc(0);
           break;
@@ -287,11 +291,11 @@ class MimeParserStream extends stream.Transform {
     //console.log("!!!!!!!!!!!! MimeParserStream::flush");
     if (this.data.length > 0) {
       this.push(this.data);
-      fssync.writeSync(this.debugdump, this.data);
+      //fssync.writeSync(this.debugdump, this.data);
       this.data = Buffer.alloc(0);
     }
 
-    fssync.closeSync(this.debugdump);
+    //fssync.closeSync(this.debugdump);
 
     callback();
   }
@@ -826,18 +830,21 @@ module.exports = {
                       throw "Function " + fnname + " not found";
                     }
 
+                    let boundaryMatch = (req.headers["content-type"] || "").match(/;\s*boundary=("?)([^";]+)\1/i);
+                    if (!boundaryMatch) {
+                      throw "Content-Type has no boundary";
+                    }
+
+                    // Everything that may throw has to be done before checksession, otherwise nothing handles its rejection.
                     let oInfo = { };
+                    oInfo.formstream = createFormStream(req, "--" + boundaryMatch[2]);
+
                     let promise = Promise.resolve();
                     if (map.apiobject.checksession) {
                       let user = {};
                       promise = map.apiobject.checksession(oInfo, req, res, user, fnname);
                     }
                     parameters.unshift(oInfo);
-
-                    let contentTypeHeader = req.headers["content-type"];
-                    let boundary = "--" + contentTypeHeader.split("; ")[1].replace("boundary=","");
-    
-                    oInfo.formstream = createFormStream(req, boundary);
 
                     //oInfo.bodystream = new stream.PassThrough();
 
