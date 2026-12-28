@@ -977,7 +977,13 @@ module.exports = {
                   if (what.substring(0, 6) == "method") {
                     let fnname = what.substring(7);
                     if (!isApiMethod(map.apiobject, fnname)) {
-                      throw "Function " + fnname + " not found";
+                      // Don't throw here, nothing would catch it and the process would stop.
+                      res.writeHead(500, {
+                        'Content-Type': "text/plain",
+                        'Cache-Control': 'no-cache',
+                      });
+                      res.end("Failed on function: Function " + fnname + " not found");
+                      return;
                     }
 
                     let oInfo = { };
